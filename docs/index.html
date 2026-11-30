@@ -493,6 +493,7 @@ async function load() {
     render();
     document.getElementById("title").textContent = "Theo dõi vote: " + last.target;
     document.getElementById("status").textContent = "Số liệu cập nhật khoảng 5 phút/lần, trang tự làm mới mỗi 3 phút · " + new Date().toLocaleTimeString("vi-VN");
+    if (PRIVATE) document.getElementById("status").insertAdjacentHTML("beforeend", ' · <a href="/logout">Đăng xuất</a>');
   } catch (e) {
     document.getElementById("status").textContent = "Chưa tải được số liệu. Nếu vừa cài xong, chờ vài phút để lần chạy đầu tiên hoàn tất.";
   }
