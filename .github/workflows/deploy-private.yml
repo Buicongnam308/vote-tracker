@@ -1,0 +1,65 @@
+name: deploy-private-page
+
+# Dang lai trang rieng tren Cloudflare Pages. Chi chay khi giao dien thay doi hoac bam tay,
+# KHONG chay moi 5 phut (so lieu moi 5 phut di thang vao kho KV, khong can dang lai trang).
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - docs/index.html
+      - cloudflare/**
+      - .github/workflows/deploy-private.yml
+
+concurrency:
+  group: deploy-private
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+      CF_KV_ID: ${{ secrets.CF_KV_ID }}
+      PROJECT: ${{ vars.CF_PAGES_PROJECT || 'vote-rieng' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Kiem tra secret
+        run: |
+          for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID CF_KV_ID; do
+            if [ -z "${!v}" ]; then echo "Thieu secret cho $v, xem README phan Cloudflare"; exit 1; fi
+          done
+
+      - name: Chuan bi trang rieng
+        working-directory: cloudflare
+        run: |
+          mkdir -p dist
+          sed 's/<html lang="vi">/<html lang="vi" data-private="1">/' ../docs/index.html > dist/index.html
+          grep -q 'data-private="1"' dist/index.html
+          # chan cong cu tim kiem
+          printf 'User-agent: *\nDisallow: /\n' > dist/robots.txt
+          cat > wrangler.toml <<TOML
+          name = "${PROJECT}"
+          pages_build_output_dir = "dist"
+          compatibility_date = "2025-06-01"
+
+          [[kv_namespaces]]
+          binding = "VOTE_DATA"
+          id = "${CF_KV_ID}"
+          TOML
+
+      - name: Dang len Cloudflare Pages
+        working-directory: cloudflare
+        run: |
+          npx --yes wrangler@4.20.0 pages project create "$PROJECT" --production-branch=main 2>/dev/null || true
+          npx --yes wrangler@4.20.0 pages deploy --project-name="$PROJECT" --branch=main --commit-dirty=true
