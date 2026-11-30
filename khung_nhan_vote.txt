@@ -1,0 +1,7 @@
+# KHUNG NHAN VOTE (x2, x3...) cua bang Male Icon
+# Moi dong 1 khung, theo mau:   tu ngay gio  -  den ngay gio  x he so
+# Gio Viet Nam, dinh dang ngay/thang/nam gio:phut. Dong bat dau bang # la ghi chu, bo qua.
+# Vi du them khung x3:
+#   01/12/2026 20:00 - 02/12/2026 08:00 x3
+
+26/11/2026 20:00 - 27/11/2026 20:00 x2

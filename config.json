@@ -13,7 +13,46 @@
       "title": "Male Icon Awards - Singer & Songwriter of the Year",
       "url": "https://maleiconawards.1vote.vn/",
       "section": "Singer & Songwriter of the Year",
-      "deadline": "2026-12-15T20:00:00+07:00"
+      "deadline": "2026-12-15T20:00:00+07:00",
+      "packages": [
+        [
+          20,
+          10000
+        ],
+        [
+          50,
+          20000
+        ],
+        [
+          150,
+          50000
+        ],
+        [
+          300,
+          100000
+        ],
+        [
+          600,
+          200000
+        ],
+        [
+          1550,
+          500000
+        ],
+        [
+          3500,
+          1000000
+        ],
+        [
+          11000,
+          3000000
+        ]
+      ],
+      "boosts_file": "khung_nhan_vote.txt",
+      "safe_packs": {
+        "normal": 3,
+        "boost": 5
+      }
     }
   ]
 }
