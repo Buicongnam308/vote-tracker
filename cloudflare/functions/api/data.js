@@ -5,3 +5,4 @@ export async function onRequestGet({ env }) {
   const v = await env.VOTE_DATA.get("data");
   if (!v) return new Response('{"error":"Chưa có dữ liệu, chờ lần chạy kế tiếp."}', { status: 503, headers });
   return new Response(v, { headers });
+}
