@@ -73,6 +73,54 @@
   table.cyc td small { display: block; font-size: 11px; line-height: 1.2; }
   table.cyc tr.new td { background: var(--me); }
   table.cyc tr:last-child td { border-bottom: 0; }
+  .strat { border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 10px; padding: 10px 14px; margin-top: 8px; }
+  .strat p { margin: 4px 0; }
+  .hours { display: grid; grid-template-columns: repeat(24, 1fr); gap: 2px; margin-top: 6px; }
+  .hours div { height: 26px; border-radius: 3px; background: var(--accent); }
+  .hours span { font-size: 10px; color: var(--muted); text-align: center; }
+  .warnnote { color: #b91c1c; font-weight: 600; font-size: 13px; margin: -6px 0 12px; }
+  @media (prefers-color-scheme: dark) { .warnnote { color: #f87171; } }
+  .alert { border: 1px solid #fca5a5; background: #fef2f2; color: #7f1d1d; border-radius: 10px;
+           padding: 10px 14px; margin: 0 0 12px; font-size: 14px; }
+  .alert.high { border-color: #dc2626; border-width: 2px; }
+  .alert.low { border-color: #fcd34d; background: #fffbeb; color: #78350f; }
+  @media (prefers-color-scheme: dark) {
+    .alert { background: #3a1414; color: #fecaca; border-color: #b91c1c; }
+    .alert.low { background: #3a2a10; color: #fde68a; border-color: #b45309; }
+  }
+  table.spend-free { min-width: 0; }
+  table.spend-free th:first-child, table.spend-free td:first-child { text-align: left; }
+  table.spend-free th:not(:first-child), table.spend-free td:not(:first-child) { text-align: right; white-space: nowrap; }
+  table.spend-free th small { font-weight: 400; }
+  @media (max-width: 600px) { table.spend-free { font-size: 13px; } table.spend-free th, table.spend-free td { padding: 7px 6px; } }
+  .unsafe { display: inline-block; margin: 0 0 10px; padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 600;
+            background: #fef2f2; color: #b91c1c; border: 1px solid #fca5a5; }
+  @media (prefers-color-scheme: dark) { .unsafe { background: #3a1414; color: #fecaca; border-color: #b91c1c; } }
+  .subtabs { display: flex; gap: 6px; margin: 4px 0 14px; border-bottom: 1px solid var(--line); }
+  .subtab { border: 0; background: none; color: var(--muted); font: inherit; font-size: 14px; padding: 8px 4px;
+            margin-right: 10px; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .subtab.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--accent); }
+  table.spend { min-width: 560px; }
+  table.burst { min-width: 0; width: 100%; }
+  table.burst td small { display: block; font-size: 11px; }
+  table.burst td small.mob { display: none; }
+  table.spend td, table.burst td { white-space: nowrap; }
+  @media (max-width: 600px) {
+    table.spend { min-width: 0; font-size: 13px; }
+    table.spend th, table.spend td, table.burst th, table.burst td { padding: 7px 6px; }
+    table.spend th:nth-child(3), table.spend td:nth-child(3),
+    table.spend th:nth-child(4), table.spend td:nth-child(4),
+    table.spend th:nth-child(6), table.spend td:nth-child(6) { display: none; }
+    table.spend th { white-space: normal; }
+    table.burst { font-size: 13px; }
+    table.burst th:nth-child(3), table.burst td:nth-child(3) { display: none; }
+    table.burst td small.mob { display: block; font-size: 12px; }
+    .board { padding: 14px; }
+  }
+  table.spend th:first-child, table.spend td:first-child,
+  table.burst th:first-child, table.burst td:first-child { text-align: left; }
+  table.spend th:nth-child(2), table.spend td:nth-child(2),
+  table.burst th:nth-child(2), table.burst td:nth-child(2) { text-align: right; }
 </style>
 </head>
 <body>
@@ -90,6 +138,87 @@ const sgn = n => n == null ? "–" : (n >= 0 ? "+" : "") + Math.round(n).toLocal
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const pad = n => String(n).padStart(2, "0");
 const short = n => n.replace(/^Nghệ sĩ /, "");
+const money = n => n == null ? "–" : n >= 1e6 ? (n / 1e6).toFixed(2).replace(/\.?0+$/, "").replace(".", ",") + " triệu"
+                 : Math.round(n / 1000).toLocaleString("vi-VN") + "k";
+const packs = (p, k) => p.map(([v, n]) => `${n > 1 ? n + "×" : ""}gói ${fmt(v)}`).join(" + ") + (k > 1 ? ` (x${k})` : "");
+
+// Trang riêng (Cloudflare, có đăng nhập) đặt data-private="1" ở thẻ <html>: đọc dữ liệu đầy đủ từ /api/data.
+const PRIVATE = document.documentElement.dataset.private === "1";
+const DATA_URL = PRIVATE ? "/api/data" : "data.json";
+
+function freeHtml(S) {
+  const ps = S.people.filter(p => p.free && p.free.length && (p.me || p.money > 0 || p.free.some(f => f[1] >= 50)));
+  if (!ps.length) return "";
+  const days = ps[0].free.map(f => f[0]);
+  const head = days.map((d, i) => `<th>${d}${ps[0].free[i][3] < 23.5 ? ` <small class="dim">(${Math.round(ps[0].free[i][3])}h)</small>` : ""}</th>`).join("");
+  const rows = ps.map(p => `<tr class="${p.me ? "me" : ""}"><td>${esc(short(p.name))}</td>${days.map(d => {
+      const f = p.free.find(x => x[0] === d); if (!f) return "<td>–</td>";
+      return `<td>${f[2] > f[1] * 1.15 ? fmt(f[1]) + "–" + fmt(f[2]) : fmt(f[1])}</td>`; }).join("")}</tr>`).join("");
+  return `<h3>Ước tính acc vote free/ngày</h3>
+    <div class="meta">1 acc = 1 lượt free/ngày (x2 trong khung nhân đôi). Số thấp: chỉ đếm bước tăng dưới 20 vote. Số cao: tính cả phần lẻ có thể là gói 20/50 mua lẻ.</div>
+    <div class="scroll"><table class="spend-free"><thead><tr><th>Thí sinh</th>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+function alertHtml(b) {
+  const A = b.spend && b.spend.alerts;   // trang công khai không có phần này
+  if (!A || !A.length) return "";
+  return A.map(a => {
+    const r = esc(short(a.name));
+    const msg = a.why === "pace"
+      ? `Theo nhịp 1 giờ qua, ${r} có thể <b>vượt Nam trong khoảng ${dur(a.eta)}</b> (Nam đang hơn ${fmt(a.lead)}).`
+      : a.lead < 0
+      ? `Nam đang <b>kém ${r} ${fmt(-a.lead)}</b>. Để quay lại vùng an toàn (hơn ${fmt(a.threshold)}) cần thêm ~${fmt(a.need)} vote (≈ ${money(a.cost[0])}).`
+      : `Nam chỉ hơn ${r} <b>${fmt(a.lead)}</b>, dưới ngưỡng an toàn <b>${fmt(a.threshold)}</b>
+         (${a.packs} gói ${fmt(a.maxpack)}${a.mult > 1 ? " × x" + a.mult : ""}). Cần thêm ~${fmt(a.need)} vote, rẻ nhất ≈ <b>${money(a.cost[0])}</b>
+         (${packs(a.cost[1], 1)}).`;
+    return `<div class="alert high"><b>⚠ Cảnh báo:</b> ${msg}</div>`;
+  }).join("");
+}
+
+function spendHtml(b) {
+  const S = b.spend;
+  if (!S || !S.people || !S.people.length) return "";
+  const rows = S.people.filter(p => p.me || p.money > 0).map(p => `<tr class="${p.me ? "me" : ""}"><td>${esc(short(p.name))}</td>
+      <td>${money(p.money)}</td><td>${fmt(p.paid_votes)}</td><td>${money(p.money_per_day)}</td>
+      <td>${money(p.max_hour_money)}</td><td>${p.last_burst ? clock(p.last_burst) : "–"}</td></tr>`).join("");
+  const rivals = S.people.filter(p => !p.me && p.bursts.length);
+  const blocks = rivals.map(p => {
+    const mx = Math.max(1, ...p.by_hour);
+    const bars = p.by_hour.map((m, h) => `<div title="${pad(h)}h: ${money(m)}" style="opacity:${m ? 0.15 + 0.85 * m / mx : 0.06}"></div>`).join("")
+               + p.by_hour.map((_, h) => `<span>${h % 3 ? "" : h}</span>`).join("");
+    const hm = t => { const d = new Date(t * 1000); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+    const dm = t => { const d = new Date(t * 1000); return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`; };
+    const span = x => dm(x.t0) === dm(x.t1) ? `${dm(x.t0)} ${hm(x.t0)}–${hm(x.t1)}` : `${dm(x.t0)} ${hm(x.t0)} → ${dm(x.t1)} ${hm(x.t1)}`;
+    const list = p.bursts.map(x => `<tr><td>${span(x)}${x.gap ? '<small class="bad">mất dữ liệu</small>' : ""}<small class="mob dim">${packs(x.picks, x.mult)}</small></td>
+        <td class="up">+${fmt(x.votes)}</td><td>${packs(x.picks, x.mult)}</td><td>${money(x.money)}</td></tr>`).join("");
+    return `<h3>${esc(short(p.name))}: các đợt nạp</h3>
+      <div class="meta">Tiền theo giờ trong ngày (đậm = nạp nhiều):</div><div class="hours">${bars}</div>
+      <div class="cycbox" style="max-height:300px"><table class="burst"><thead><tr><th>Khoảng đo</th><th>Tăng</th><th>Ước gói</th><th>Tiền</th></tr></thead>
+      <tbody>${list}</tbody></table></div>`;
+  }).join("");
+  const st = S.strategy;
+  let strat = "";
+  if (st) {
+    const r = esc(short(st.rival)), hh = st.hot_hours.map(h => pad(h) + "h").join(", ");
+    strat = `<h3>Gợi ý chiến lược</h3><div class="strat">
+      <p>${st.lead >= 0 ? `Nam đang <b class="up">hơn ${r} ${fmt(st.lead)}</b>.` : `Nam đang <b class="bad">kém ${r} ${fmt(-st.lead)}</b>.`}
+         Hệ số hiện tại: <b>x${st.mult_now}</b>.</p>
+      <p>Cú nạp mạnh nhất của ${r} trong 1 giờ: <b>${money(st.shock_money)}</b>, lúc này đổi ra khoảng <b>${fmt(st.shock_votes)} vote</b>.
+         ${st.buffer_need > 1 ? `Để không bị lật bởi một cú như vậy, cần thêm <b class="bad">${fmt(st.buffer_need)}</b> vote: rẻ nhất là ${packs(st.buffer_cost[1], 1)} = <b>${money(st.buffer_cost[0])}</b>.`
+           : `Khoảng cách hiện tại <b class="up">đủ đỡ</b> một cú như vậy.`}</p>
+      <p>${r} hay nạp vào khoảng <b>${hh}</b>. ${st.quiet_hours != null ? `Đã ${dur(st.quiet_hours)} không thấy đợt nạp nào.` : ""}</p>
+      ${b.hours_left ? `<p>Dự phóng đến hạn chốt (${dur(b.hours_left)} nữa), giả sử Nam chỉ giữ nhịp vote lẻ (khoảng <b>${fmt(st.proj_me)}</b>):</p>
+        <ul style="margin:4px 0 4px 18px;padding:0">${[["Nếu " + r + " chi như 24 giờ qua", st.sc_24h], ["Nếu " + r + " lặp lại mức chi như khung x2 (xấu nhất)", st.sc_boost]]
+          .filter(x => x[1]).map(([lb, sc]) => `<li>${lb} (~${money(sc.money_per_day)}/ngày): ${r} khoảng <b>${fmt(sc.rival)}</b>. ${sc.need
+            ? `Nam cần thêm khoảng <b class="bad">${fmt(sc.need)}</b> vote, rẻ nhất ≈ <b>${money(sc.cost[0])}</b>.`
+            : `Nam vẫn <b class="up">giữ được vị trí</b>.`}</li>`).join("")}</ul>` : ""}
+    </div>`;
+  }
+  return `<h3>Ước tính tiền nạp vote</h3>
+    <div class="meta">Tách mỗi bước tăng bất thường thành gói theo bảng giá (đã tính các khung x2/x3 ghi trong khung_nhan_vote.txt). Vote lẻ nhỏ hơn gói 150 không tính tiền, nên đây là <b>mức tối thiểu</b>.</div>
+    <div class="scroll"><table class="spend"><thead><tr><th>Thí sinh</th><th>Tổng tiền (ước)</th><th>Vote mua</th><th>Trung bình/ngày</th><th>Mạnh nhất 1 giờ</th><th>Đợt gần nhất</th></tr></thead>
+    <tbody>${rows}</tbody></table></div>${freeHtml(S)}${strat}${blocks}`;
+}
 
 function dur(h) {
   if (h == null) return "–";
@@ -110,7 +239,13 @@ function tile(label, value, extra) {
 }
 
 // ---------------- trạng thái: tab đang xem, vị trí con trỏ mỗi bảng (null = mới nhất)
-let last = null, active = (location.hash || "").slice(1);
+let last = null, active = (location.hash || "").slice(1).split("-")[0];
+let view = (location.hash || "").endsWith("-tien") ? "tien" : "theodoi";   // nút con trong bảng
+function setHash() {
+  const bd = last && last.boards.find(x => x.id === active);
+  const tien = view === "tien" && bd && bd.spend && bd.spend.people && bd.spend.people.length;
+  history.replaceState(null, "", "#" + active + (tien ? "-tien" : ""));
+}
 const cursorTs = {};
 
 function cycleHtml(b) {
@@ -182,11 +317,21 @@ function boardHtml(b, now) {
       ${cycleHtml(b)}`;
   }
 
-  return `<section class="board" id="b-${b.id}">
-    <h2>${esc(b.title)}</h2>
+  const hasSpend = b.spend && b.spend.people && b.spend.people.length;
+  const sub = hasSpend ? `<div class="subtabs">
+      <button class="subtab ${view !== "tien" ? "on" : ""}" data-view="theodoi">Theo dõi</button>
+      <button class="subtab ${view === "tien" ? "on" : ""}" data-view="tien">Tiền nạp &amp; chiến lược</button></div>` : "";
+  const headHtml = `<h2>${esc(b.title)}</h2>
     <div class="meta">Cập nhật ${ago(b.updated, now)} · ${b.snapshots} lần đo</div>
-    ${b.error ? `<div class="err">${esc(b.error)}</div>` : ""}
+    ${b.error ? `<div class="err">${esc(b.error)}</div>` : ""}${sub}`;
+  const note = `<div class="warnnote">Số liệu trong mục này được suy ra từ biến động vote công khai, chỉ mang tính tham khảo, chưa được xác nhận. Vui lòng không coi đây là xác thực cho bất cứ suy diễn nào.</div>`;
+  if (hasSpend && view === "tien") {
+    return `<section class="board" id="b-${b.id}">${headHtml}${note}${alertHtml(b)}${spendHtml(b).replace("<h3>", '<h3 style="margin-top:0">')}</section>`;
+  }
+  return `<section class="board" id="b-${b.id}">
+    ${headHtml}${alertHtml(b)}
     <div class="tiles">${tiles}</div>
+    ${b.unsafe ? `<div class="unsafe">⚠ Chưa trong vùng an toàn</div>` : ""}
     <div class="scroll"><table>
       <thead><tr><th>#</th><th>Thí sinh</th><th>Số hiện tại</th><th>Tốc độ 1 giờ</th><th>Tốc độ 24 giờ</th>
         <th>Chênh lệch</th><th>Vote/giờ cần</th><th>Dự kiến vượt</th></tr></thead>
@@ -326,7 +471,7 @@ function render() {
     return `<button class="tab ${b.id === active ? "on" : ""}" data-id="${b.id}">${label}${rk}</button>`;
   }).join("");
   document.querySelectorAll(".tab").forEach(el => el.addEventListener("click", () => {
-    active = el.dataset.id; history.replaceState(null, "", "#" + active); render();
+    active = el.dataset.id; setHash(); render();
   }));
   const b = boards.find(x => x.id === active);
   const box = document.querySelector(".cycbox");
@@ -334,21 +479,25 @@ function render() {
   document.getElementById("boards").innerHTML = boardHtml(b, Date.now() / 1000);
   const nb = document.querySelector(".cycbox");
   if (keep && nb && nb.closest(".board").id === keep.id) { nb.scrollTop = keep.top; nb.scrollLeft = keep.left; }
+  document.querySelectorAll(".subtab").forEach(el => el.addEventListener("click", () => {
+    view = el.dataset.view; setHash(); render();
+  }));
   if (b.active && !b.empty) bindBoard(b);
 }
 
 async function load() {
   try {
-    const r = await fetch("data.json?t=" + Date.now(), {cache: "no-store"});
+    const r = await fetch(DATA_URL + "?t=" + Date.now(), {cache: "no-store"});
+    if (!r.ok) throw new Error(r.status);
     last = await r.json();
     render();
     document.getElementById("title").textContent = "Theo dõi vote: " + last.target;
-    document.getElementById("status").textContent = "Số liệu cập nhật khoảng 5 phút/lần, trang tự làm mới mỗi phút · " + new Date().toLocaleTimeString("vi-VN");
+    document.getElementById("status").textContent = "Số liệu cập nhật khoảng 5 phút/lần, trang tự làm mới mỗi 3 phút · " + new Date().toLocaleTimeString("vi-VN");
   } catch (e) {
     document.getElementById("status").textContent = "Chưa tải được số liệu. Nếu vừa cài xong, chờ vài phút để lần chạy đầu tiên hoàn tất.";
   }
 }
-load(); setInterval(load, 60000);
+load(); setInterval(load, 180000);
 window.addEventListener("resize", () => {
   if (!last) return; const b = last.boards.find(x => x.id === active);
   if (b && b.tl) drawChart(b);
