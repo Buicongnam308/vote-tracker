@@ -35,8 +35,6 @@ jobs:
           python collect.py
 
       - name: Gui du lieu rieng len Cloudflare
-        # Chi bat sau khi da cai xong dang nhap (Access): tao bien CF_ENABLED = true trong Settings > Variables
-        if: vars.CF_ENABLED == 'true'
         continue-on-error: true   # Cloudflare loi thi trang cong khai van chay binh thuong
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
