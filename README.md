@@ -44,31 +44,28 @@ bằng link bảng Song Write, điền `deadline` nếu có (dạng `2026-11-30T
 
 - **Trang công khai** (GitHub Pages): xếp hạng, biểu đồ, biến động; khi Nam hơn hạng 2 dưới ngưỡng thì chỉ hiện "Chưa trong vùng an toàn".
   Ngưỡng = số gói lớn nhất × hệ số: ngày thường 3 gói, ngày nhân vote 5 gói (sửa `safe_packs` trong `config.json`).
-- **Trang riêng** (Cloudflare Pages + Access): toàn bộ phần trên + tiền nạp, đợt nạp, acc vote free, chiến lược, cảnh báo chi tiết.
-  Đăng nhập bằng email nhận mã 6 số. Dữ liệu riêng gửi thẳng vào kho KV, **không bao giờ nằm trong repo**.
+- **Trang riêng** (Cloudflare Pages, gói miễn phí, **không cần thẻ**): toàn bộ phần trên + tiền nạp, đợt nạp, acc vote free,
+  chiến lược, cảnh báo chi tiết. Khoá bằng **một mật khẩu chung**, kiểm tra trên máy chủ Cloudflare;
+  nhập sai 5 lần trong 15 phút thì bị chặn 15 phút. Đăng nhập đúng thì máy đó nhớ 30 ngày.
+  Dữ liệu riêng gửi thẳng vào kho KV, **không bao giờ nằm trong repo**. Mật khẩu cũng không nằm trong repo.
 
-Cài một lần (làm đúng thứ tự, khoảng 15–20 phút):
+Cài một lần (khoảng 10–15 phút):
 
-1. Đăng ký tài khoản miễn phí ở cloudflare.com.
-2. Vào **Zero Trust**, đặt tên nhóm (team name), chọn gói **Free**. Cloudflare bắt nhập thẻ nhưng gói Free không bị trừ tiền.
-3. **Storage & Databases → KV → Create**: đặt tên `vote-data`. Chép **Namespace ID**.
-4. Chép **Account ID** (trang tổng quan Workers & Pages, cột bên phải).
-5. **My Profile → API Tokens → Create Token → Custom token**, cấp 2 quyền:
-   `Account · Cloudflare Pages · Edit` và `Account · Workers KV Storage · Edit`. Chép token.
-6. GitHub → repo → **Settings → Secrets and variables → Actions → Secrets**, thêm 3 secret:
-   `CF_API_TOKEN` (token bước 5), `CF_ACCOUNT_ID` (bước 4), `CF_KV_ID` (bước 3).
-7. GitHub → **Actions → deploy-private-page → Run workflow**. Chạy xong, Cloudflare có dự án `vote-rieng`
-   (địa chỉ dạng `vote-rieng.pages.dev`, có thể kèm đuôi nếu tên đã có người dùng).
-8. Bật đăng nhập: Cloudflare → **Workers & Pages → vote-rieng → Settings → General → Enable access policy → Manage**.
-   Ở **Public hostname**, xoá dấu `*` trong ô **Subdomain**, bấm **Save** (đổi tên Application nếu báo trùng).
-   Trong **Policies**, mục Include chọn **Emails** và điền các email được phép xem.
-   Quay lại **Settings → General**, bấm **Enable access policy** lần nữa để khoá cả bản xem trước.
-9. Mở địa chỉ trang riêng bằng tab ẩn danh: phải hiện màn hình đăng nhập của Cloudflare. Nếu vào thẳng được là chưa khoá, làm lại bước 8.
-10. Khi bước 9 đã đúng: GitHub → **Settings → Secrets and variables → Actions → Variables**, thêm biến `CF_ENABLED` = `true`.
-    Từ lần chạy kế tiếp, dữ liệu riêng mới bắt đầu được gửi lên.
+1. Đăng ký tài khoản miễn phí ở dash.cloudflare.com. **Không cần bật Zero Trust, không cần nhập thẻ.**
+2. **Storage & Databases → KV → Create**: đặt tên `vote-data`. Chép **ID** (32 ký tự).
+3. Chép **Account ID** (trang tổng quan Workers & Pages, cột bên phải).
+4. Ảnh đại diện góc phải → **My Profile → API Tokens → Create Token → Custom token**, cấp 2 quyền:
+   `Account · Cloudflare Pages · Edit` và `Account · Workers KV Storage · Edit`. Chép token (chỉ hiện một lần).
+5. GitHub → repo → **Settings → Secrets and variables → Actions → New repository secret**, thêm 4 secret:
+   `CF_API_TOKEN` (bước 4), `CF_ACCOUNT_ID` (bước 3), `CF_KV_ID` (bước 2), `PRIVATE_PASS` (mật khẩu chung, nên dài).
+6. GitHub → **Actions → deploy-private-page → Run workflow**. Chờ dấu ✅.
+   Cloudflare sẽ có dự án `vote-rieng`, địa chỉ dạng `vote-rieng.pages.dev` (có thể kèm đuôi nếu tên đã có người dùng;
+   xem trong Cloudflare → Workers & Pages).
+7. Mở địa chỉ đó bằng tab ẩn danh: phải hiện ô **"Trang nội bộ – Nhập mật khẩu"**. Nhập đúng là vào được.
+   Số liệu riêng có sau lần chạy track-votes kế tiếp (khoảng 5 phút).
 
-Thêm/bớt người xem: sửa danh sách email trong policy ở Cloudflare Zero Trust → Access → Applications.
-Tạm ngừng gửi dữ liệu riêng: đổi `CF_ENABLED` thành `false`.
+Đổi mật khẩu: sửa secret `PRIVATE_PASS`, rồi chạy lại **deploy-private-page**. Mọi máy đang nhớ mật khẩu cũ tự bị đăng xuất.
+Đăng xuất trên một máy: bấm "Đăng xuất" cạnh giờ cập nhật.
 
 ## Khung nhân vote (x2, x3)
 
