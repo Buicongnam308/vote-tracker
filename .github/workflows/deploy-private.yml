@@ -8,6 +8,7 @@ on:
     branches: [main]
     paths:
       - docs/index.html
+      - docs/boosts-editor.js
       - cloudflare/**
       - .github/workflows/deploy-private.yml
 
@@ -47,6 +48,8 @@ jobs:
           mkdir -p dist
           sed 's/<html lang="vi">/<html lang="vi" data-private="1">/' ../docs/index.html > dist/index.html
           grep -q 'data-private="1"' dist/index.html
+          # file JS di kem index.html (khung nhan vote sua trong app)
+          cp ../docs/boosts-editor.js dist/boosts-editor.js
           # chan cong cu tim kiem
           printf 'User-agent: *\nDisallow: /\n' > dist/robots.txt
           cat > wrangler.toml <<TOML
