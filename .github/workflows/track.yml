@@ -30,6 +30,11 @@ jobs:
           playwright install --with-deps chromium
 
       - name: Lay so vote va dung trang web
+        env:
+          # de collect.py doc khung x2/x3 do ban sua trong app (kho KV, khoa "boosts")
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_ID }}
         run: |
           sleep $((RANDOM % 40))
           python collect.py
