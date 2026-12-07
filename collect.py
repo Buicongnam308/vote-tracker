@@ -288,8 +288,13 @@ BOOST_LINE = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{4})\s+(\d{1,2}):(\d{2})\s*[-â€
 
 
 def load_boosts(board):
-    """Doc khung x2/x3 tu file chu (boosts_file), cong them muc "boosts" trong config neu co."""
+    """Doc khung x2/x3. Uu tien khung sua trong app (Cloudflare KV, qua kv_boosts.py);
+    chua co thi doc file chu (boosts_file), cong them muc "boosts" trong config neu co."""
     out = [tuple(x) for x in board.get("boosts", [])]
+    import kv_boosts
+    kv = kv_boosts.fetch()
+    if kv is not None:
+        return out + kv
     f = board.get("boosts_file")
     if f and (BASE / f).exists():
         for i, line in enumerate((BASE / f).read_text(encoding="utf-8").splitlines(), 1):
@@ -476,6 +481,8 @@ def compute(board, snaps, now, error=None):
     tl["all"] = {"names": all_names, "v": [[d.get(n) for _, d in snaps_tl] for n in all_names]}
 
     out["spend"] = spend_block(board, series, tname, cur, now, hours_left)
+    if out["spend"] is not None:
+        out["spend"]["boosts"] = load_boosts(board)     # de app hien san khung dang dung
     saf = safety_block(board, cur, tname, now)
     if saf is not None:
         out["unsafe"] = not saf["safe"]          # phan cong khai chi biet co/khong
