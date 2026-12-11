@@ -490,11 +490,31 @@ def compute(board, snaps, now, error=None):
             out["spend"]["safety"] = saf
             if not saf["safe"]:
                 out["spend"].setdefault("alerts", []).insert(0, dict(saf, level="high", name=saf["rival"], why="threshold"))
+    out["analysis"] = analysis(board, series, cur, tname, now, deadline, saf)
     out.update(updated=latest, my_name=tname, my_rank=[r["rank"] for r in table if r["me"]][0],
                my_votes=tv, my_r1=r1(tname), my_r6=t6, my_r24=r24(tname),
                deadline=deadline, hours_left=hours_left, table=table, tl=tl,
                snapshots=len(snaps))
     return out
+
+
+# ---------------------------------------------------------------- phan tich toc do (trends.py)
+def analysis(board, series, cur, tname, now, deadline, saf):
+    """Nam vs doi thu chinh (nguoi dung ngay sau/truoc Nam). Loi o day khong duoc lam hong ca lan chay."""
+    others = [n for n in cur if n != tname]
+    if not others:
+        return None
+    rival = min(others, key=lambda n: abs(cur[n] - cur[tname]))
+    # nguong an toan ngay x2: safe_packs.boost goi lon nhat x 2 (vd 5 x 11.000 x 2 = 110.000)
+    sp, pk = board.get("safe_packs") or {}, board.get("packages") or []
+    gap_boost = sp.get("boost", 0) * max((v for v, _ in pk), default=0) * 2 or None
+    try:
+        import trends
+        return trends.rounded(trends.analysis_block(series[tname], series[rival], tname, rival, now, deadline,
+                                                    load_boosts(board), saf["threshold"] if saf else 0, gap_boost))
+    except Exception as e:  # noqa: BLE001
+        print(f"  [canh bao] phan tich loi: {e}")
+        return None
 
 
 # ---------------------------------------------------------------- nguong an toan
@@ -520,7 +540,7 @@ def safety_block(board, cur, tname, now):
             "cost": cheapest(need, k, [tuple(x) for x in board["packages"]]) if need else (0, [])}
 
 
-PRIVATE_KEYS = ("spend",)   # moi thu do luong doi thu/chien luoc nam o day, khong bao gio ra trang cong khai
+PRIVATE_KEYS = ("spend", "analysis")   # moi thu do luong doi thu/chien luoc nam o day, khong bao gio ra trang cong khai
 
 
 def write_site(errors):
