@@ -121,6 +121,23 @@
   table.burst th:first-child, table.burst td:first-child { text-align: left; }
   table.spend th:nth-child(2), table.spend td:nth-child(2),
   table.burst th:nth-child(2), table.burst td:nth-child(2) { text-align: right; }
+  .an h3 { margin: 22px 0 4px; }
+  .an table { width: 100%; min-width: 0; }
+  .an td, .an th { text-align: right; white-space: nowrap; }
+  .an td:first-child, .an th:first-child { text-align: left; }
+  .an tr.grp td { color: var(--muted); font-size: 12px; padding-top: 14px; }
+  .an .pb { display: flex; align-items: center; gap: 8px; min-width: 120px; }
+  .an .pb > div { flex: 1; height: 8px; border-radius: 4px; background: rgba(127,127,127,.15); }
+  .an .pb > div > i { display: block; height: 8px; border-radius: 4px; }
+  .an .pb span { min-width: 34px; }
+  .an .kx { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: #fdf0d5; color: #8a5a00; }
+  .an .heat { display: grid; grid-template-columns: 52px repeat(24, 1fr); gap: 2px; font-size: 11px; align-items: center; }
+  .an .heat div { height: 18px; border-radius: 3px; }
+  .an .heat span { text-align: center; color: var(--muted); }
+  .an .scen { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+  .an .scen button { font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--line); background: none; color: var(--muted); cursor: pointer; }
+  .an .scen button.on { color: var(--ink); border-color: var(--accent); }
+  @media (max-width: 600px) { .an .heat { grid-template-columns: 40px repeat(24, 1fr); } .an .pb { min-width: 80px; } }
 </style>
 </head>
 <body>
@@ -238,13 +255,153 @@ function tile(label, value, extra) {
   return `<div class="tile"><span>${label}</span><b>${value}</b><span>${extra || ""}</span></div>`;
 }
 
+// ---------------- phân tích tốc độ (chỉ trang riêng: b.analysis nằm trong PRIVATE_KEYS)
+function analysisHtml(A) {
+  const R = esc(short(A.rival)), M = esc(short(A.me));
+  const hm = t => { const d = new Date(t * 1000); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+  const kx = k => k > 1 ? ` <span class="kx">x${k}</span>` : "";
+  const share = (b, c) => {
+    if (b == null || c == null) return "–";
+    const p = b + c > 0 ? Math.round(100 * b / (b + c)) : 0;
+    const col = p >= 75 ? "var(--good)" : p >= 60 ? "#d39b2a" : "var(--warn)";
+    return `<div class="pb"><div><i style="width:${p}%;background:${col}"></i></div><span>${p}%</span></div>`;
+  };
+  const plus = (b, c) => b == null || c == null ? "–" : `<span class="${b >= c ? "up" : "bad"}">${b >= c ? "+" : ""}${fmt(b - c)}</span>`;
+  let h = "", sSafe = "", sTrend = "", sPeak = "", sHour = "", sToday = "", sDaily = "";
+
+  // KPI
+  const K = A.kpi;
+  if (K) {
+    const danger = K.rival_need != null && K.c24 > 0 && K.rival_need < K.c24 * 3;
+    h += `<div class="tiles">
+      ${tile(M + " đang dẫn " + R, fmt(A.lead), A.safe_gap ? "ngưỡng an toàn " + fmt(A.safe_gap) : "")}
+      ${tile("Cú nạp 1 giờ mạnh nhất của " + R, fmt(K.rival_shock), A.safe && A.safe.shock_ok ? '<span class="up">khoảng cách vẫn đỡ được</span>' : '<span class="bad">đủ để áp sát ngưỡng</span>')}
+      ${tile(R + " cần để áp sát", `<i class="${danger ? "bad" : "up"}" style="font-style:normal">${K.rival_need == null ? "–" : "~" + fmt(K.rival_need) + "/h"}</i>`,
+        `liên tục ${dur(K.hours_left)} · hiện ${fmt(K.c24)}/h`)}
+    </div>
+    `;
+    const t1 = A.trend.find(r => r.label === "1 giờ");
+    if (t1 && t1.b != null && t1.c > t1.b) h += `<div class="unsafe">⚠ 1 giờ qua ${R} vote nhanh hơn (${fmt(t1.c)}/h so với ${fmt(t1.b)}/h): đang rút ngắn khoảng cách, cân nhắc bung vote dự phòng.</div>`;
+  }
+
+  // Trend
+  sTrend = `<h3>Tốc độ theo khung</h3><div class="meta">Vote/giờ. Tỉ phần = phần của ${M} trong tổng vote 2 bên nhận được.</div>
+    <div class="scroll"><table><thead><tr><th>Khung</th><th>${M}</th><th>${R}</th><th>Nới thêm/h</th><th>Tỉ phần ${M}</th></tr></thead><tbody>
+    ${A.trend.map(r => `<tr><td>${r.label}</td><td><b>${fmt(r.b)}</b></td><td>${fmt(r.c)}</td><td>${plus(r.b, r.c)}</td><td>${share(r.b, r.c)}</td></tr>`).join("")}
+    </tbody></table></div>`;
+
+  // Giờ cao điểm 2 nhà
+  const P = A.profile;
+  if (P) {
+    const mx = Math.max(1, ...P.b, ...P.c);
+    const row = (lb, arr, col) => `<span style="text-align:left">${lb}</span>` + arr.map((v, i) =>
+      `<div title="${pad(i)}h: ${fmt(v)} vote" style="background:${col};opacity:${0.08 + 0.92 * Math.sqrt(v / mx)}"></div>`).join("");
+    const hs = a => a.map(x => pad(x) + "h").join(", ") || "–";
+    sPeak = `<h3>Giờ cao điểm của 2 nhà</h3><div class="meta">Vote trung bình theo giờ trong ngày, ${P.days} ngày gần nhất, đã quy về x1. Đậm = vote nhiều.</div>
+      <div class="heat">${row(M, P.b, "var(--good)")}${row(R, P.c, "var(--warn)")}<span></span>${P.b.map((_, i) => `<span>${i % 3 ? "" : i}</span>`).join("")}</div>
+      <div class="strat" style="margin-top:10px">
+        <p>${R} hay bão vote lúc <b>${hs(P.rival_peak)}</b>.</p>
+        <p>Giờ nới khoảng cách (${R} gần như không vote, mass vote lúc này là nới hiệu quả nhất): <b class="up">${hs(P.widen)}</b>.</p>
+        ${P.block.length ? `<p>Giờ phải trực (${R} hay bão vote, nhà ${M} cần giữ nhịp để không bị rút ngắn): <b class="bad">${hs(P.block)}</b>.</p>` : ""}
+      </div>`;
+  }
+
+  // Bảng từng giờ
+  const HR = (A.hourly || []).slice(hrsMore ? -48 : -24);
+  if (HR.length) {
+    const part = x => x < 6 ? "Đêm" : x < 12 ? "Sáng" : x < 18 ? "Chiều" : "Tối";
+    let lastK = "", rows = "";
+    for (const r of HR) {
+      const d = new Date(r.t * 1000), hr = d.getHours(), k = `${pad(d.getDate())}/${pad(d.getMonth() + 1)} — ${part(hr)}`;
+      if (k !== lastK) { rows += `<tr class="grp"><td colspan="5">${k}</td></tr>`; lastK = k; }
+      rows += `<tr><td>${pad(hr)}:00–${pad((hr + 1) % 24)}:00${kx(r.mult)}${r.est ? ' <small class="dim">ước tính</small>' : ""}</td>
+        <td><b>${fmt(r.b)}</b></td><td>${fmt(r.c)}</td><td>${plus(r.b, r.c)}</td><td>${share(r.b, r.c)}</td></tr>`;
+    }
+    sHour = `<details style="margin-top:18px" ${hrsOpen ? "open" : ""}><summary style="cursor:pointer;color:var(--muted)">Xem chi tiết vote từng giờ (${hrsMore ? 48 : 24} giờ qua)</summary>
+      <div class="scroll"><table><thead><tr><th>Giờ</th><th>${M}</th><th>${R}</th><th>Nới thêm</th><th>Tỉ phần ${M}</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="meta">Xanh ≥ 75% · vàng 60–74% · đỏ &lt; 60%. "Ước tính" = giờ đó mất lần đo, số được chia đều. <a href="javascript:void 0" data-more>${hrsMore ? "Chỉ xem 24 giờ" : "Xem 48 giờ"}</a></div></details>`;
+  }
+
+  // Dự phóng 3 giờ đến 23:59
+  if (A.proj && A.proj.length) {
+    const L = A.proj[A.proj.length - 1];
+    sToday = `<h3>Dự phóng đến 23:59 hôm nay</h3><div class="meta">Tốc độ mỗi khung = trung bình đúng khung giờ đó của 3 ngày trước (quy về x1, rồi nhân hệ số của khung).</div>
+      <div class="scroll"><table><thead><tr><th>Khung giờ</th><th>${M}/h</th><th>${R}/h</th><th>${M} tích lũy</th><th>${R} tích lũy</th></tr></thead><tbody>
+      ${A.proj.map(r => `<tr><td>${hm(r.t0)}–${hm(r.t1)}${kx(r.mult)}</td><td>${fmt(r.b)}</td><td>${fmt(r.c)}</td><td>${fmt(r.cb)}</td><td>${fmt(r.cc)}</td></tr>`).join("")}
+      <tr><td><b>Khoảng cách lúc 23:59</b></td><td></td><td></td><td colspan="2"><b>${fmt(L.cb - L.cc)}</b></td></tr></tbody></table></div>`;
+  }
+
+  // Rate an toàn + chiến lược giữ đỉnh
+  const SF = A.safe;
+  if (SF && SF.cases.length) {
+    const okN = SF.cases.filter(c => c.ok).length;
+    const real = SF.cases.find(c => c.key === "x2end") || SF.cases[0];
+    const worst = SF.cases.find(c => c.key === "worst");
+    const P2 = A.profile;
+    const hs = a => (a || []).map(x => pad(x) + "h").join(", ");
+    sSafe = `<h3 style="margin-top:6px">Chiến lược giữ đỉnh</h3>
+      <div class="meta">Rate an toàn = vote/giờ tối thiểu nhà ${M} cần giữ từ giờ tới chốt để lúc chốt vẫn hơn ${R} ít nhất ngưỡng an toàn
+        (${fmt(A.safe_gap)} ngày thường, ${fmt(SF.cases.reduce((m, c) => Math.max(m, c.threshold), 0))} nếu chốt trong khung x2). Mức bão của ${R} lấy từ ngày x2 mạnh nhất đã ghi nhận.</div>
+      <div class="scroll"><table><thead><tr><th>Kịch bản</th><th>${R} thêm</th><th>Ngưỡng</th><th>Rate an toàn</th><th>/ngày</th><th>Nhịp hiện tại</th></tr></thead><tbody>
+      ${SF.cases.map(c => `<tr><td style="white-space:normal">${esc(c.label)}</td><td>${fmt(c.rival_gain)}</td><td>${fmt(c.threshold)}</td>
+        <td><b>${c.rate ? fmt(c.rate) + "/h" : "0"}</b></td><td>${c.per_day ? fmt(c.per_day) : "0"}</td>
+        <td>${c.ok ? '<b class="up">đủ</b>' : '<b class="bad">thiếu</b>'}</td></tr>`).join("")}
+      </tbody></table></div>
+      <div class="strat" style="margin-top:8px">
+        <p>Nhịp hiện tại ~<b>${fmt(SF.my_rate * 24)}</b>/ngày: đủ an toàn cho <b class="${okN === SF.cases.length ? "up" : "bad"}">${okN}/${SF.cases.length}</b> kịch bản${A.daily ? `, dự kiến chốt dẫn <b class="up">~${fmt(A.daily.mid[A.daily.mid.length - 1].lead)}</b>` : ""}.</p>
+        <p>Mức tối thiểu nên giữ: <b>${fmt(real.per_day)}</b>/ngày (phòng BTC mở x2 cuối và ${R} bão trong khung đó).</p>
+        ${worst && !worst.ok ? `<p>Chuẩn bị sẵn vote dự phòng tới mức <b class="bad">${fmt(worst.per_day)}</b>/ngày, bung khi ${R} bắt đầu bão hoặc khi BTC mở x2 (mass ngay đầu khung).</p>` : ""}
+      </div>`;
+  }
+
+  // KPI theo ngày cho nhà BCN tới mốc 24 giờ trước chốt
+  const PL = A.plan;
+  let sPlan = "";
+  if (PL && PL.levels.length) {
+    const cpd = new Date(PL.checkpoint * 1000), cpTxt = `${pad(cpd.getHours())}:${pad(cpd.getMinutes())} ${pad(cpd.getDate())}/${pad(cpd.getMonth() + 1)}`;
+    const days = PL.levels[0].rows.map(r => r.day);
+    const cmp = v => { const d = v - PL.my_per_day; return d <= 0 ? '<span class="up">nhịp hiện tại đã đủ</span>' : `<span class="bad">+${fmt(d)}/ngày (x${(v / PL.my_per_day).toFixed(1).replace(".", ",")})</span>`; };
+    sPlan = `<h3>KPI nhà ${M} tới ${cpTxt}</h3>
+      <div class="meta">Mốc này là 24 giờ trước chốt. Tới đây ${M} cần dẫn ít nhất <b>${fmt(PL.lead_cp)}</b> để ngày cuối chỉ cần giữ:
+        đủ đỡ ${R} bão x2 cả ngày cuối (~${fmt(PL.rival_last)} vote) mà vẫn còn ngưỡng an toàn x2, tính cả ~${fmt(PL.me_last)} vote nhịp thường của nhà mình trong ngày đó.</div>
+      <div class="scroll"><table><thead><tr><th>Mức</th>${days.map(d => `<th>${d}</th>`).join("")}<th>Mỗi ngày</th><th>So với nhịp hiện tại (~${fmt(PL.my_per_day)}/ngày)</th></tr></thead><tbody>
+      ${PL.levels.map(l => `<tr><td style="white-space:normal">${esc(l.label)}</td>${l.rows.map(r => `<td><b>${fmt(r.target)}</b><small class="dim" style="display:block">dẫn ${fmt(r.lead)}</small></td>`).join("")}
+        <td><b>${fmt(l.per_day)}</b></td><td style="white-space:normal">${cmp(l.per_day)}</td></tr>`).join("")}
+      </tbody></table></div>
+      <div class="meta">Số trên mỗi ô = vote nhà ${M} cần trong ngày đó (ngày đầu/cuối tính phần còn lại). "Dẫn" = khoảng cách cuối ngày nếu đạt KPI. Mức phòng thủ là trần để chuẩn bị vote dự phòng, chỉ cần bung khi ${R} thật sự bão.</div>`;
+  }
+
+  // Dự phóng theo ngày
+  const D = A.daily;
+  if (D) {
+    if (!D[scen]) scen = "mid";
+    const names = { lo: "Thấp", mid: "Trung bình", hi: "Cao", surge: R + " bão như ngày x2" };
+    const rows = D[scen], end = rows[rows.length - 1];
+    const safe = end.lead >= (A.safe_gap || 0);
+    const keep = PL && PL.levels.find(l => l.key === "keep");
+    const kpiOf = d => { const r = keep && keep.rows.find(x => x.day === d); return r ? r.target : null; };
+    sDaily = `<h3>Dự phóng theo ngày: có giữ được KPI không</h3>
+      <div class="meta">Nhà ${M} giữ nhịp 3 ngày gần nhất (quy về x1, nhân hệ số nếu ngày đó có khung x). Chọn kịch bản của ${R}:</div>
+      <div class="scen">${Object.keys(D).map(k => `<button data-scen="${k}" class="${k === scen ? "on" : ""}">${names[k]}</button>`).join("")}</div>
+      <div class="scroll"><table><thead><tr><th>Ngày</th><th>${M} dự kiến</th><th>KPI mức giữ</th><th>Đạt</th><th>${R} +</th><th>Dẫn cuối ngày</th><th>Hệ số</th></tr></thead><tbody>
+      ${rows.map(r => { const k = kpiOf(r.day); return `<tr><td>${r.day}</td><td><b>${fmt(r.b)}</b></td><td>${k == null ? "–" : fmt(k)}</td>
+        <td>${k == null ? "–" : r.b >= k ? '<b class="up">đạt</b>' : '<b class="bad">hụt ' + fmt(k - r.b) + "</b>"}</td>
+        <td>${fmt(r.c)}</td><td><b class="${r.lead >= (A.safe_gap || 0) ? "" : "bad"}">${fmt(r.lead)}</b></td><td>${r.mult > 1 ? kx(r.mult) : "x1"}</td></tr>`; }).join("")}
+      </tbody></table></div>`;
+  }
+  // thứ tự: thông tin để mass vote lên trước, số liệu chi tiết xuống dưới
+  return h + sSafe + sPlan + sDaily + sPeak + sHour;
+}
+
 // ---------------- trạng thái: tab đang xem, vị trí con trỏ mỗi bảng (null = mới nhất)
 let last = null, active = (location.hash || "").slice(1).split("-")[0];
-let view = (location.hash || "").endsWith("-tien") ? "tien" : "theodoi";   // nút con trong bảng
+let view = (location.hash || "").endsWith("-tien") ? "tien" : (location.hash || "").endsWith("-phantich") ? "phantich" : "theodoi";
+let scen = "mid", hrsMore = false, hrsOpen = false;   // kịch bản dự phóng ngày, bảng giờ xem 24h hay 48h   // nút con trong bảng
 function setHash() {
   const bd = last && last.boards.find(x => x.id === active);
   const tien = view === "tien" && bd && bd.spend && bd.spend.people && bd.spend.people.length;
-  history.replaceState(null, "", "#" + active + (tien ? "-tien" : ""));
+  const pt = view === "phantich" && bd && bd.analysis;
+  history.replaceState(null, "", "#" + active + (tien ? "-tien" : pt ? "-phantich" : ""));
 }
 const cursorTs = {};
 
@@ -318,13 +475,18 @@ function boardHtml(b, now) {
   }
 
   const hasSpend = b.spend && b.spend.people && b.spend.people.length;
-  const sub = hasSpend ? `<div class="subtabs">
-      <button class="subtab ${view !== "tien" ? "on" : ""}" data-view="theodoi">Theo dõi</button>
-      <button class="subtab ${view === "tien" ? "on" : ""}" data-view="tien">Tiền nạp &amp; chiến lược</button></div>` : "";
+  const hasAn = !!b.analysis;
+  const sub = (hasSpend || hasAn) ? `<div class="subtabs">
+      <button class="subtab ${view !== "tien" && view !== "phantich" ? "on" : ""}" data-view="theodoi">Theo dõi</button>
+      ${hasSpend ? `<button class="subtab ${view === "tien" ? "on" : ""}" data-view="tien">Tiền nạp &amp; chiến lược</button>` : ""}
+      ${hasAn ? `<button class="subtab ${view === "phantich" ? "on" : ""}" data-view="phantich">Giữ đỉnh &amp; phân tích</button>` : ""}</div>` : "";
   const headHtml = `<h2>${esc(b.title)}</h2>
     <div class="meta">Cập nhật ${ago(b.updated, now)} · ${b.snapshots} lần đo</div>
     ${b.error ? `<div class="err">${esc(b.error)}</div>` : ""}${sub}`;
   const note = `<div class="warnnote">Số liệu trong mục này được suy ra từ biến động vote công khai, chỉ mang tính tham khảo, chưa được xác nhận. Vui lòng không coi đây là xác thực cho bất cứ suy diễn nào.</div>`;
+  if (hasAn && view === "phantich") {
+    return `<section class="board an" id="b-${b.id}">${headHtml}${note}${analysisHtml(b.analysis)}</section>`;
+  }
   if (hasSpend && view === "tien") {
     return `<section class="board" id="b-${b.id}">${headHtml}${note}${alertHtml(b)}${spendHtml(b).replace("<h3>", '<h3 style="margin-top:0">')}</section>`;
   }
@@ -482,6 +644,9 @@ function render() {
   document.querySelectorAll(".subtab").forEach(el => el.addEventListener("click", () => {
     view = el.dataset.view; setHash(); render();
   }));
+  document.querySelectorAll("[data-scen]").forEach(el => el.addEventListener("click", () => { scen = el.dataset.scen; render(); }));
+  document.querySelectorAll("details").forEach(el => el.addEventListener("toggle", () => { hrsOpen = el.open; }));
+  document.querySelectorAll("[data-more]").forEach(el => el.addEventListener("click", () => { hrsMore = !hrsMore; render(); }));
   if (b.active && !b.empty) bindBoard(b);
 }
 
