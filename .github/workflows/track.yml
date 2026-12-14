@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   track:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       PRIVATE_OUT: /tmp/vote-private.json   # du lieu day du (co chien luoc): chi gui len Cloudflare, khong vao repo
     timeout-minutes: 10
